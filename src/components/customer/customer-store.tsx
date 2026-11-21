@@ -3,6 +3,8 @@
 import {
   createContext,
   useContext,
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -754,6 +756,18 @@ function ParcelPanel({
   const [coOpen, setCoOpen] = useState(false);
   const [payload, setPayload] = useState<CheckoutPayload | null>(null);
 
+  // Input pcs pakai teks lokal supaya bisa dikosongkan & diketik ulang
+  // (store memaksa minimal 1, jadi angka 1 tak bisa dihapus kalau terikat langsung).
+  const pcsInputRef = useRef<HTMLInputElement>(null);
+  const [pcsText, setPcsText] = useState(String(useParcel.getState().pcs));
+  // Sinkronkan teks dengan store saat pcs berubah dari luar — tapi jangan ganggu
+  // ketika user sedang mengetik di field ini.
+  useEffect(() => {
+    if (document.activeElement !== pcsInputRef.current) {
+      setPcsText(String(pcs));
+    }
+  }, [pcs]);
+
   const ready = base != null && packing != null;
   const list = parcelItemList(items);
   const unit = parcelUnitTotal(base, packing, items);
@@ -1011,11 +1025,27 @@ function ParcelPanel({
                   Jumlah (pcs)
                 </Label>
                 <Input
+                  ref={pcsInputRef}
                   id="pcs"
                   type="number"
+                  inputMode="numeric"
                   min={1}
-                  value={pcs}
-                  onChange={(e) => setPcs(Number(e.target.value))}
+                  value={pcsText}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setPcsText(v);
+                    const n = Number(v);
+                    if (v !== "" && Number.isInteger(n) && n >= 1) setPcs(n);
+                  }}
+                  onBlur={() => {
+                    const n = Number(pcsText);
+                    const fixed =
+                      pcsText === "" || !Number.isFinite(n) || n < 1
+                        ? 1
+                        : Math.floor(n);
+                    setPcs(fixed);
+                    setPcsText(String(fixed));
+                  }}
                 />
               </div>
               <div className="space-y-1">
