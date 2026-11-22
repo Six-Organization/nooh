@@ -24,6 +24,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { rupiah } from "@/lib/format";
+import { compressImageToWebp, formatBytes } from "@/lib/media/compress";
 import {
   createProduct,
   updateProduct,
@@ -337,8 +338,21 @@ function ProductForm({
   async function handleUpload(file: File) {
     setUploading(true);
     try {
+      // Kompres ke WebP di browser dulu biar ringan.
+      let toSend = file;
+      if (file.type.startsWith("image/")) {
+        const r = await compressImageToWebp(file);
+        toSend = r.file;
+        if (r.afterBytes < r.beforeBytes) {
+          toast.message(
+            `Foto dikompres ${formatBytes(r.beforeBytes)} → ${formatBytes(
+              r.afterBytes
+            )}`
+          );
+        }
+      }
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", toSend);
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload gagal.");

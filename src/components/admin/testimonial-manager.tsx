@@ -21,6 +21,14 @@ import {
   deleteTestimonial,
   type TestimonialInput,
 } from "@/lib/actions/testimonials";
+import {
+  compressImageToWebp,
+  transcodeVideoToWebm,
+  formatBytes,
+} from "@/lib/media/compress";
+
+// Batas body serverless Vercel ~4.5MB; sisakan margin.
+const UPLOAD_LIMIT = 4.3 * 1024 * 1024;
 
 type MediaKind = "PHOTO" | "VIDEO";
 type Testimonial = {
@@ -195,22 +203,52 @@ function TestimonialForm({
   const [active, setActive] = useState(testimonial?.active ?? true);
   const [sortOrder, setSortOrder] = useState(String(testimonial?.sortOrder ?? 0));
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function handleUpload(file: File) {
     setUploading(true);
+    setProgress(null);
     try {
+      // Kompres dulu di browser: gambar -> WebP, video -> WebM (VP8).
+      let toSend = file;
+      if (file.type.startsWith("image/")) {
+        setProgress("Mengompres gambar…");
+        const r = await compressImageToWebp(file);
+        toSend = r.file;
+        setProgress(
+          `Gambar ${formatBytes(r.beforeBytes)} → ${formatBytes(r.afterBytes)}`
+        );
+      } else if (file.type.startsWith("video/")) {
+        setProgress("Menyiapkan konversi video… (unduh alat sekali, ~30MB)");
+        const r = await transcodeVideoToWebm(file, {}, (ratio) =>
+          setProgress(`Mengonversi video ke WebM… ${Math.round(ratio * 100)}%`)
+        );
+        if (r.afterBytes > UPLOAD_LIMIT) {
+          toast.error(
+            `Hasil video ${formatBytes(
+              r.afterBytes
+            )} masih di atas 4,5MB. Pakai klip lebih pendek/kecil.`
+          );
+          return;
+        }
+        toSend = r.file;
+        setProgress(
+          `Video ${formatBytes(r.beforeBytes)} → ${formatBytes(r.afterBytes)}`
+        );
+      }
+
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", toSend);
       fd.append("folder", "testimonials");
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload gagal.");
       setMediaUrl(data.url);
       if (data.kind) setKind(data.kind);
-      toast.success("Media terunggah.");
+      toast.success("Media terunggah & dikompres.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Upload gagal.");
+      toast.error(e instanceof Error ? e.message : "Upload/kompres gagal.");
     } finally {
       setUploading(false);
     }
@@ -271,11 +309,18 @@ function TestimonialForm({
           />
           {uploading && (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" /> Mengunggah…
+              <Loader2 className="h-3 w-3 animate-spin" />
+              {progress ?? "Memproses…"}
+            </p>
+          )}
+          {!uploading && progress && (
+            <p className="text-xs text-green-600 dark:text-green-500">
+              ✓ {progress}
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Tips: konversi dulu ke WebP/WebM biar ringan. Video diputar otomatis.
+            Otomatis dikompres: gambar → WebP, video → WebM (ringan, tak lag di
+            HP lama). Video diputar otomatis.
           </p>
         </div>
       </div>
