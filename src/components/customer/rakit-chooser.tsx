@@ -1,7 +1,8 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Boxes } from "lucide-react";
+import { ArrowRight, Boxes, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useParcel } from "@/store/parcel";
 
@@ -17,10 +18,14 @@ export function RakitChooser({ types }: { types: RakitTypeCard[] }) {
   const router = useRouter();
   const clear = useParcel((s) => s.clear);
 
+  const [pending, startTransition] = useTransition();
+  const [openingSlug, setOpeningSlug] = useState<string | null>(null);
+
   function open(slug: string) {
     // Reset rakitan sebelumnya saat ganti jenis.
     clear();
-    router.push(`/rakit/${slug}`);
+    setOpeningSlug(slug);
+    startTransition(() => router.push(`/rakit/${slug}`));
   }
 
   if (types.length === 0)
@@ -37,7 +42,9 @@ export function RakitChooser({ types }: { types: RakitTypeCard[] }) {
           key={t.id}
           type="button"
           onClick={() => open(t.slug)}
-          className="text-left"
+          disabled={pending}
+          aria-busy={pending && openingSlug === t.slug}
+          className="text-left transition active:brightness-90 active:duration-0 disabled:cursor-wait"
         >
           <Card className="group h-full gap-3 p-5 transition hover:-translate-y-1 hover:ring-2 hover:ring-[color:var(--gold)]">
             <span className="btn-gold-grad flex h-11 w-11 items-center justify-center rounded-full">
@@ -48,7 +55,15 @@ export function RakitChooser({ types }: { types: RakitTypeCard[] }) {
               <p className="text-sm text-muted-foreground">{t.description}</p>
             )}
             <span className="mt-auto inline-flex items-center gap-1 text-sm font-medium text-[color:var(--gold-hi)]">
-              Mulai rakit <ArrowRight className="h-4 w-4" />
+              {pending && openingSlug === t.slug ? (
+                <>
+                  Membuka… <Loader2 className="h-4 w-4 animate-spin" />
+                </>
+              ) : (
+                <>
+                  Mulai rakit <ArrowRight className="h-4 w-4" />
+                </>
+              )}
             </span>
           </Card>
         </button>

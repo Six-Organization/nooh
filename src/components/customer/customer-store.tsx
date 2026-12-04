@@ -1191,7 +1191,7 @@ function IconBtn({
   return (
     <button
       onClick={onClick}
-      className="flex h-6 w-6 items-center justify-center rounded border hover:bg-accent"
+      className="flex h-6 w-6 items-center justify-center rounded border transition hover:bg-accent active:brightness-75 active:duration-0"
     >
       {children}
     </button>

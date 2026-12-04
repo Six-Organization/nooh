@@ -175,6 +175,9 @@
   color: #3a0c12;
   box-shadow: 0 10px 26px -12px rgba(201, 154, 63, 0.7);
 }
+.btn-gold-grad:active {
+  filter: brightness(0.8);
+}
 .thumb-bg {
   background:
     radial-gradient(120% 120% at 30% 20%, rgba(201, 154, 63, 0.16), rgba(201, 154, 63, 0) 55%),
