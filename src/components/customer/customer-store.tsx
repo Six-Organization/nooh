@@ -20,7 +20,7 @@ import {
   Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PickupInfo, NegoButton } from "@/components/customer/pickup-info";
+import { PickupInfo, NegoButton, TimeStatus } from "@/components/customer/pickup-info";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +43,8 @@ import {
   leadDaysFor,
   earliestDateISO,
   latestPickupISO,
+  earliestEventISO,
+  maxQtyWithin,
   todayISO,
   formatDateID,
 } from "@/lib/leadtime";
@@ -812,6 +814,10 @@ function ParcelPanel({
     earliest != null &&
     latestPickup != null &&
     earliest <= latestPickup;
+  const workDays = dateChosen
+    ? daysBetween(todayISO(), deliveryDate) - pickupBufferDays
+    : 0;
+  const maxPcs = hasTiers ? maxQtyWithin(baseTiers, workDays) : null;
 
   const typeLabel = rakitTypeName ? rakitTypeName.toLowerCase() : "custom parcel";
   const persList = fields
@@ -848,7 +854,7 @@ function ParcelPanel({
       `Jumlah: ${pcs} pcs`,
       `Tanggal diminta: ${dateChosen ? formatDateID(deliveryDate) : "-"}`,
       hasTiers && leadDays != null
-        ? `Estimasi pengerjaan: ${leadDays} hari (paling cepat ${
+        ? `Estimasi pengerjaan: ${leadDays} hari (normalnya jadi ${
             earliest ? formatDateID(earliest) : "-"
           })`
         : "",
@@ -1085,26 +1091,24 @@ function ParcelPanel({
                 </p>
               </div>
             </div>
-            {hasTiers &&
-              (leadDays != null ? (
-                <p
-                  className={`text-xs ${
-                    dateChosen && !sufficient
-                      ? "text-destructive"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  Estimasi pengerjaan {leadDays} hari · paling cepat{" "}
-                  {earliest ? formatDateID(earliest) : "-"}
-                  <br />
-                  Paling lambat diambil{" "}
-                  {latestPickup ? formatDateID(latestPickup) : "-"}
-                </p>
-              ) : (
-                <p className="text-xs text-destructive">
-                  Jumlah ini di luar tier waktu — silakan nego via WA.
-                </p>
-              ))}
+            {leadDays == null ? (
+              <p className="text-xs text-destructive">
+                Jumlah ini di luar tier waktu — silakan nego via WA.
+              </p>
+            ) : (
+              earliest &&
+              latestPickup && (
+                <TimeStatus
+                  pcs={pcs}
+                  leadDays={leadDays}
+                  workDays={workDays}
+                  readyDate={earliest}
+                  latestPickup={latestPickup}
+                  maxPcs={maxPcs}
+                  nextEventDate={earliestEventISO(earliest, pickupBufferDays)}
+                />
+              )
+            )}
           </div>
 
           {/* Total & aksi */}
@@ -1123,13 +1127,9 @@ function ParcelPanel({
               <span className="text-lg font-bold">{rupiah(total)}</span>
             </div>
             <Button className="w-full" onClick={checkout}>
-              <Send className="h-4 w-4" /> Pesan via WhatsApp
+              <Send className="h-4 w-4" />{" "}
+              {sufficient ? "Pesan via WhatsApp" : "Nego via WhatsApp"}
             </Button>
-            {dateChosen && !sufficient && (
-              <p className="text-center text-xs text-destructive">
-                Tanggal terlalu mepet untuk {pcs} pcs.
-              </p>
-            )}
             <button
               onClick={clear}
               className="w-full text-center text-xs text-muted-foreground hover:text-destructive"
@@ -1148,12 +1148,10 @@ function ParcelPanel({
           </DialogHeader>
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
-              Untuk <strong>{pcs} pcs</strong>, estimasi pengerjaan{" "}
-              <strong>{leadDays ?? "-"} hari</strong>. Paling cepat jadi{" "}
-              <strong>{earliest ? formatDateID(earliest) : "-"}</strong>, tapi
-              paling lambat harus diambil{" "}
-              <strong>{latestPickup ? formatDateID(latestPickup) : "-"}</strong>{" "}
-              (acara {deliveryDate ? formatDateID(deliveryDate) : "-"}).
+              <strong>{pcs} pcs</strong> butuh{" "}
+              <strong>{leadDays ?? "-"} hari</strong> pengerjaan. Untuk acara{" "}
+              <strong>{deliveryDate ? formatDateID(deliveryDate) : "-"}</strong>,
+              waktu yang ada hanya <strong>{Math.max(workDays, 0)} hari</strong>.
             </p>
             <p>
               Kamu bisa ubah tanggal, atau nego langsung ke admin lewat WhatsApp

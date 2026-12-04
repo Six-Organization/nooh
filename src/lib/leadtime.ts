@@ -14,6 +14,16 @@ export function leadDaysFor(tiers: LeadTier[], qty: number): number | null {
   return tier ? tier.days : null;
 }
 
+/**
+ * Pcs terbanyak yang masih selesai dalam `days` hari; null kalau tidak ada
+ * tier yang muat (atau tier yang muat tanpa batas atas).
+ */
+export function maxQtyWithin(tiers: LeadTier[], days: number): number | null {
+  const fits = tiers.filter((t) => t.days <= days);
+  if (fits.length === 0 || fits.some((t) => t.maxQty == null)) return null;
+  return Math.max(...fits.map((t) => t.maxQty as number));
+}
+
 /** Tanggal hari ini (lokal) sebagai yyyy-mm-dd. */
 export function todayISO(): string {
   return toISODate(new Date());
@@ -33,6 +43,11 @@ export const DEFAULT_PICKUP_BUFFER_DAYS = 5;
 export function latestPickupISO(eventISO: string, bufferDays: number): string {
   const [y, m, d] = eventISO.split("-").map(Number);
   return toISODate(new Date(y, m - 1, d - bufferDays));
+}
+
+/** Tanggal acara paling cepat supaya barang jadi sebelum batas pengambilan. */
+export function earliestEventISO(readyISO: string, bufferDays: number): string {
+  return latestPickupISO(readyISO, -bufferDays);
 }
 
 /** Format Date -> yyyy-mm-dd berdasarkan waktu lokal (bukan UTC). */

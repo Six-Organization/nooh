@@ -35,6 +35,57 @@ export function PickupInfo({
   );
 }
 
+/** Status waktu di keranjang: satu kesimpulan, tanpa tanggal yang bertabrakan. */
+export function TimeStatus({
+  pcs,
+  leadDays,
+  workDays,
+  readyDate,
+  latestPickup,
+  maxPcs,
+  nextEventDate,
+}: {
+  pcs: number;
+  leadDays: number;
+  workDays: number;
+  readyDate: string;
+  latestPickup: string;
+  maxPcs: number | null;
+  nextEventDate: string;
+}) {
+  if (readyDate <= latestPickup)
+    return (
+      <div className="space-y-0.5 text-xs text-muted-foreground">
+        <p className="font-medium text-foreground">
+          Bisa diambil {formatDateID(readyDate)}
+          {readyDate < latestPickup && ` – ${formatDateID(latestPickup)}`}
+        </p>
+        {leadDays > 0 && <p>Lama pengerjaan {leadDays} hari.</p>}
+      </div>
+    );
+
+  return (
+    <div className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs">
+      <p className="font-semibold text-destructive">
+        Tidak keburu untuk {pcs} pcs
+      </p>
+      <p className="text-foreground">
+        {workDays < 0
+          ? "Batas pengambilan untuk tanggal acara ini sudah lewat."
+          : `Butuh ${leadDays} hari pengerjaan, waktu yang ada hanya ${workDays} hari.`}
+      </p>
+      <p className="text-muted-foreground">Pilihanmu:</p>
+      <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
+        {maxPcs != null && maxPcs < pcs && (
+          <li>Kurangi jadi maksimal {maxPcs} pcs</li>
+        )}
+        <li>Acara paling cepat {formatDateID(nextEventDate)}</li>
+        <li>Atau nego lewat WhatsApp</li>
+      </ul>
+    </div>
+  );
+}
+
 /** Tombol nego saat tidak ada pilihan yang keburu untuk tanggal itu. */
 export function NegoButton({ eventDate }: { eventDate: string }) {
   const number = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
