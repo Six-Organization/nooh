@@ -1,4 +1,5 @@
 import { getBundleProducts } from "@/lib/actions/products";
+import { getPickupBufferDays } from "@/lib/actions/settings";
 import { BundleCatalog } from "@/components/customer/bundle-catalog";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -7,7 +8,10 @@ import { Ornament } from "@/components/brand/ornament";
 export const dynamic = "force-dynamic";
 
 export default async function KatalogPage() {
-  const products = await getBundleProducts();
+  const [products, pickupBufferDays] = await Promise.all([
+    getBundleProducts(),
+    getPickupBufferDays(),
+  ]);
 
   return (
     <>
@@ -28,7 +32,10 @@ export default async function KatalogPage() {
       </section>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <BundleCatalog products={products} />
+        <BundleCatalog
+          products={products}
+          pickupBufferDays={pickupBufferDays}
+        />
       </main>
 
       <SiteFooter />

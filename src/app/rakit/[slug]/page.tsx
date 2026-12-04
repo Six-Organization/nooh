@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getRakitBuilderData } from "@/lib/actions/rakit-types";
 import { getCapacityMatrix } from "@/lib/actions/capacity";
+import { getPickupBufferDays } from "@/lib/actions/settings";
 import { CustomerStore } from "@/components/customer/customer-store";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -14,9 +15,10 @@ export default async function RakitBuilderPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [type, matrix] = await Promise.all([
+  const [type, matrix, pickupBufferDays] = await Promise.all([
     getRakitBuilderData(slug),
     getCapacityMatrix(),
+    getPickupBufferDays(),
   ]);
 
   if (!type) notFound();
@@ -52,6 +54,7 @@ export default async function RakitBuilderPage({
           products={type.products}
           categories={categories}
           matrix={matrix}
+          pickupBufferDays={pickupBufferDays}
           rakitTypeName={type.name}
           fields={type.fields}
         />

@@ -20,6 +20,7 @@ import {
   Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PickupInfo, NegoButton } from "@/components/customer/pickup-info";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,7 @@ import {
 import {
   leadDaysFor,
   earliestDateISO,
+  latestPickupISO,
   todayISO,
   formatDateID,
 } from "@/lib/leadtime";
@@ -115,10 +117,12 @@ export function CustomerStore({
   matrix,
   rakitTypeName,
   fields = [],
+  pickupBufferDays,
 }: {
   products: Product[];
   categories: Category[];
   matrix: CapacityMatrix;
+  pickupBufferDays: number;
   rakitTypeName?: string;
   fields?: PersField[];
 }) {
@@ -148,6 +152,13 @@ export function CustomerStore({
   const today = todayISO();
   const dateChosen = deliveryDate !== "" && deliveryDate >= today;
   const remainingDays = dateChosen ? daysBetween(today, deliveryDate) : null;
+  // Waktu pengerjaan berhenti di batas pengambilan, bukan di hari acara.
+  const workDays =
+    remainingDays === null ? null : remainingDays - pickupBufferDays;
+  const noBaseFits =
+    workDays !== null &&
+    bases.length > 0 &&
+    bases.every((b) => (minLeadOf(b.leadTimeTiers) ?? 0) > workDays);
 
   return (
     <MatrixCtx.Provider value={matrix}>
@@ -183,9 +194,17 @@ export function CustomerStore({
             </p>
           )}
         </div>
+        {remainingDays !== null && (
+          <PickupInfo
+            eventDate={deliveryDate}
+            remainingDays={remainingDays}
+            bufferDays={pickupBufferDays}
+          />
+        )}
+        {noBaseFits && <NegoButton eventDate={deliveryDate} />}
       </Card>
 
-      {remainingDays === null ? (
+      {workDays === null ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
           Pilih tanggal acara di atas untuk mulai merakit.
         </p>
@@ -204,7 +223,7 @@ export function CustomerStore({
                       key={b.id}
                       product={b}
                       enabled={mounted}
-                      remainingDays={remainingDays}
+                      workDays={workDays}
                     />
                   ))}
                 </div>
@@ -290,6 +309,7 @@ export function CustomerStore({
 
           <div className="lg:sticky lg:top-[88px] lg:self-start">
             <ParcelPanel
+              pickupBufferDays={pickupBufferDays}
               rakitTypeName={rakitTypeName}
               fields={fields}
               pers={pers}
@@ -429,11 +449,11 @@ function ProductImage({ product }: { product: Product }) {
 function BaseCard({
   product,
   enabled,
-  remainingDays,
+  workDays,
 }: {
   product: Product;
   enabled: boolean;
-  remainingDays: number;
+  workDays: number;
 }) {
   const base = useParcel((s) => s.base);
   const packing = useParcel((s) => s.packing);
@@ -444,7 +464,7 @@ function BaseCard({
   const selected = enabled && base?.id === product.id;
 
   const minLead = minLeadOf(product.leadTimeTiers);
-  const tooLate = minLead != null && minLead > remainingDays;
+  const tooLate = minLead != null && minLead > workDays;
 
   function choose() {
     if (!product.size) return;
@@ -499,7 +519,7 @@ function BaseCard({
         {tooLate ? (
           <div className="mt-auto space-y-1">
             <p className="text-[11px] text-destructive">
-              Butuh min {minLead} hari — tak keburu untuk tanggal ini.
+              Butuh min {minLead} hari pengerjaan — tak keburu untuk tanggal ini.
             </p>
             <Button
               size="sm"
@@ -733,10 +753,12 @@ function ParcelSkeleton() {
 }
 
 function ParcelPanel({
+  pickupBufferDays,
   rakitTypeName,
   fields = [],
   pers = {},
 }: {
+  pickupBufferDays: number;
   rakitTypeName?: string;
   fields?: PersField[];
   pers?: Record<number, string>;
@@ -781,12 +803,15 @@ function ParcelPanel({
   const leadDays = hasTiers ? leadDaysFor(baseTiers, pcs) : 0;
   const earliest = leadDays != null ? earliestDateISO(leadDays) : null;
   const dateChosen = deliveryDate !== "";
+  const latestPickup = dateChosen
+    ? latestPickupISO(deliveryDate, pickupBufferDays)
+    : null;
+  // Cukup waktu = bisa jadi sebelum (atau pas) batas pengambilan.
   const sufficient =
-    !hasTiers ||
-    (leadDays != null &&
-      dateChosen &&
-      earliest != null &&
-      deliveryDate >= earliest);
+    leadDays != null &&
+    earliest != null &&
+    latestPickup != null &&
+    earliest <= latestPickup;
 
   const typeLabel = rakitTypeName ? rakitTypeName.toLowerCase() : "custom parcel";
   const persList = fields
@@ -826,6 +851,9 @@ function ParcelPanel({
         ? `Estimasi pengerjaan: ${leadDays} hari (paling cepat ${
             earliest ? formatDateID(earliest) : "-"
           })`
+        : "",
+      latestPickup
+        ? `Pengambilan paling lambat: ${formatDateID(latestPickup)}`
         : "",
       `Total estimasi: ${rupiah(total)}`,
       nego ? "\nApakah bisa dikerjakan lebih cepat? Saya siap nego harga." : "",
@@ -1068,6 +1096,9 @@ function ParcelPanel({
                 >
                   Estimasi pengerjaan {leadDays} hari · paling cepat{" "}
                   {earliest ? formatDateID(earliest) : "-"}
+                  <br />
+                  Paling lambat diambil{" "}
+                  {latestPickup ? formatDateID(latestPickup) : "-"}
                 </p>
               ) : (
                 <p className="text-xs text-destructive">
@@ -1094,7 +1125,7 @@ function ParcelPanel({
             <Button className="w-full" onClick={checkout}>
               <Send className="h-4 w-4" /> Pesan via WhatsApp
             </Button>
-            {hasTiers && dateChosen && !sufficient && (
+            {dateChosen && !sufficient && (
               <p className="text-center text-xs text-destructive">
                 Tanggal terlalu mepet untuk {pcs} pcs.
               </p>
@@ -1118,13 +1149,11 @@ function ParcelPanel({
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
               Untuk <strong>{pcs} pcs</strong>, estimasi pengerjaan{" "}
-              <strong>{leadDays ?? "-"} hari</strong>. Paling cepat bisa diambil{" "}
-              <strong>{earliest ? formatDateID(earliest) : "-"}</strong>, tapi kamu
-              memilih{" "}
-              <strong>
-                {deliveryDate ? formatDateID(deliveryDate) : "-"}
-              </strong>
-              .
+              <strong>{leadDays ?? "-"} hari</strong>. Paling cepat jadi{" "}
+              <strong>{earliest ? formatDateID(earliest) : "-"}</strong>, tapi
+              paling lambat harus diambil{" "}
+              <strong>{latestPickup ? formatDateID(latestPickup) : "-"}</strong>{" "}
+              (acara {deliveryDate ? formatDateID(deliveryDate) : "-"}).
             </p>
             <p>
               Kamu bisa ubah tanggal, atau nego langsung ke admin lewat WhatsApp

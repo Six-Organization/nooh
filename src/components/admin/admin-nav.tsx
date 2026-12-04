@@ -12,6 +12,7 @@ const items = [
   { href: "/admin/testimoni", label: "Testimoni" },
   { href: "/admin/bookings", label: "Booking" },
   { href: "/admin/broadcast", label: "Broadcast" },
+  { href: "/admin/pengaturan", label: "Pengaturan" },
 ];
 
 export function AdminNav() {

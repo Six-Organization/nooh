@@ -52,6 +52,13 @@ model CapacityRule {
   @@unique([alasSize, packingSize])
 }
 
+/// Pengaturan toko (selalu satu baris, id = 1). Dikelola admin.
+model AppSetting {
+  id               Int      @id @default(1)
+  pickupBufferDays Int      @default(5) // pengambilan paling lambat N hari sebelum acara
+  updatedAt        DateTime @updatedAt
+}
+
 /// Testimoni (foto WebP / video WebM) untuk landing page.
 /// Video diputar otomatis (muted, loop, inline) di web. Dikelola admin.
 model Testimonial {

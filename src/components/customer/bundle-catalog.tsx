@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { rupiah } from "@/lib/format";
-import { todayISO, formatDateID } from "@/lib/leadtime";
+import { todayISO, formatDateID, latestPickupISO } from "@/lib/leadtime";
+import { PickupInfo, NegoButton } from "@/components/customer/pickup-info";
 import {
   tierFor,
   priceFrom,
@@ -43,7 +44,13 @@ function tierRangeLabel(t: QtyTier): string {
   return t.maxQty == null ? `${t.minQty}+` : `${t.minQty}–${t.maxQty}`;
 }
 
-export function BundleCatalog({ products }: { products: BundleProduct[] }) {
+export function BundleCatalog({
+  products,
+  pickupBufferDays,
+}: {
+  products: BundleProduct[];
+  pickupBufferDays: number;
+}) {
   const today = todayISO();
   const [eventDate, setEventDate] = useState("");
 
@@ -84,6 +91,13 @@ export function BundleCatalog({ products }: { products: BundleProduct[] }) {
             </p>
           )}
         </div>
+        {remainingDays !== null && (
+          <PickupInfo
+            eventDate={eventDate}
+            remainingDays={remainingDays}
+            bufferDays={pickupBufferDays}
+          />
+        )}
       </Card>
 
       {remainingDays === null ? (
@@ -93,7 +107,8 @@ export function BundleCatalog({ products }: { products: BundleProduct[] }) {
       ) : (
         <CatalogList
           products={products}
-          remainingDays={remainingDays}
+          workDays={remainingDays - pickupBufferDays}
+          pickupBufferDays={pickupBufferDays}
           eventDate={eventDate}
         />
       )}
@@ -103,11 +118,13 @@ export function BundleCatalog({ products }: { products: BundleProduct[] }) {
 
 function CatalogList({
   products,
-  remainingDays,
+  workDays,
+  pickupBufferDays,
   eventDate,
 }: {
   products: BundleProduct[];
-  remainingDays: number;
+  workDays: number;
+  pickupBufferDays: number;
   eventDate: string;
 }) {
   const { available, locked } = useMemo(() => {
@@ -115,12 +132,12 @@ function CatalogList({
     const locked: BundleProduct[] = [];
     for (const p of products) {
       if (p.quantityTiers.length === 0) continue;
-      if (isOrderableWithinDays(p.quantityTiers, remainingDays))
+      if (isOrderableWithinDays(p.quantityTiers, workDays))
         available.push(p);
       else locked.push(p);
     }
     return { available, locked };
-  }, [products, remainingDays]);
+  }, [products, workDays]);
 
   if (products.length === 0)
     return (
@@ -140,6 +157,9 @@ function CatalogList({
             Tidak ada produk yang bisa selesai sebelum tanggal acaramu. Coba
             tanggal lebih jauh, atau langsung nego via WhatsApp.
           </p>
+          <div className="flex justify-center">
+            <NegoButton eventDate={eventDate} />
+          </div>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -147,7 +167,8 @@ function CatalogList({
             <BundleCard
               key={p.id}
               product={p}
-              remainingDays={remainingDays}
+              workDays={workDays}
+              pickupBufferDays={pickupBufferDays}
               eventDate={eventDate}
             />
           ))}
@@ -175,8 +196,8 @@ function CatalogList({
                     <span className="font-medium">{p.name}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Butuh minimal {minLead} hari sebelum acara (sisa waktumu{" "}
-                    {remainingDays} hari).
+                    Butuh minimal {minLead} hari pengerjaan (waktu tersedia{" "}
+                    {Math.max(workDays, 0)} hari).
                   </p>
                 </Card>
               );
@@ -190,11 +211,13 @@ function CatalogList({
 
 function BundleCard({
   product,
-  remainingDays,
+  workDays,
+  pickupBufferDays,
   eventDate,
 }: {
   product: BundleProduct;
-  remainingDays: number;
+  workDays: number;
+  pickupBufferDays: number;
   eventDate: string;
 }) {
   const [pcs, setPcs] = useState("1");
@@ -203,10 +226,10 @@ function BundleCard({
   const qty = Number(pcs) || 0;
 
   const from = priceFrom(product.quantityTiers);
-  const maxQty = maxQtyWithinDays(product.quantityTiers, remainingDays);
+  const maxQty = maxQtyWithinDays(product.quantityTiers, workDays);
   const tier = qty >= 1 ? tierFor(product.quantityTiers, qty) : null;
   const total = tier ? tier.unitPrice * qty : null;
-  const feasible = tier != null && tier.leadDays <= remainingDays;
+  const feasible = tier != null && tier.leadDays <= workDays;
 
   function buildMessage(nego: boolean): string {
     return [
@@ -215,6 +238,9 @@ function BundleCard({
       `Jumlah: ${qty} pcs`,
       tier ? `Harga: ${rupiah(tier.unitPrice)}/pcs` : "",
       `Tanggal acara: ${formatDateID(eventDate)}`,
+      `Pengambilan paling lambat: ${formatDateID(
+        latestPickupISO(eventDate, pickupBufferDays)
+      )}`,
       total ? `Total estimasi: ${rupiah(total)}` : "",
       tier ? `Estimasi pengerjaan: ${tier.leadDays} hari` : "",
       nego
@@ -292,7 +318,7 @@ function BundleCard({
           </div>
           {product.quantityTiers.map((t, i) => {
             const active = tier === t;
-            const fits = t.leadDays <= remainingDays;
+            const fits = t.leadDays <= workDays;
             return (
               <div
                 key={i}
@@ -347,8 +373,8 @@ function BundleCard({
 
         {tier && !feasible && (
           <p className="text-xs text-destructive">
-            Untuk {qty} pcs butuh {tier.leadDays} hari, sisa waktumu{" "}
-            {remainingDays} hari. Kurangi jumlah atau nego via WA.
+            Untuk {qty} pcs butuh {tier.leadDays} hari, waktu pengerjaan{" "}
+            {Math.max(workDays, 0)} hari. Kurangi jumlah atau nego via WA.
           </p>
         )}
 

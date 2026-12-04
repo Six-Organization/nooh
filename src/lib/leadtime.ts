@@ -26,6 +26,15 @@ export function earliestDateISO(days: number): string {
   return toISODate(d);
 }
 
+/** Default: pengambilan paling lambat N hari sebelum acara. */
+export const DEFAULT_PICKUP_BUFFER_DAYS = 5;
+
+/** Batas pengambilan paling lambat = tanggal acara - bufferDays. */
+export function latestPickupISO(eventISO: string, bufferDays: number): string {
+  const [y, m, d] = eventISO.split("-").map(Number);
+  return toISODate(new Date(y, m - 1, d - bufferDays));
+}
+
 /** Format Date -> yyyy-mm-dd berdasarkan waktu lokal (bukan UTC). */
 export function toISODate(d: Date): string {
   const y = d.getFullYear();
