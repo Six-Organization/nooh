@@ -47,6 +47,7 @@ const TYPE_LABELS: Record<ProductType, string> = {
 };
 
 type Category = { id: number; name: string };
+type CatalogTypeOption = { id: number; name: string };
 type LeadTier = { minQty: number; maxQty: number | null; days: number };
 type QtyTier = {
   minQty: number;
@@ -64,6 +65,8 @@ type Product = {
   size: Size | null;
   isBase: boolean;
   type: ProductType;
+  description: string | null;
+  catalogTypeId: number | null;
   categories: Category[];
   leadTimeTiers: LeadTier[];
   quantityTiers: QtyTier[];
@@ -72,10 +75,13 @@ type Product = {
 export function ProductManager({
   products,
   categories,
+  catalogTypes,
 }: {
   products: Product[];
   categories: Category[];
+  catalogTypes: CatalogTypeOption[];
 }) {
+  const catalogName = new Map(catalogTypes.map((t) => [t.id, t.name]));
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -120,6 +126,7 @@ export function ProductManager({
               key={editing?.id ?? "new"}
               product={editing}
               categories={categories}
+              catalogTypes={catalogTypes}
               onDone={() => {
                 setOpen(false);
                 router.refresh();
@@ -183,9 +190,23 @@ export function ProductManager({
                         <Badge variant="outline">{SIZE_LABELS[p.size]}</Badge>
                       )}
                       {p.type === "BUNDLE" && (
-                        <Badge variant="secondary">
-                          {p.quantityTiers.length} jenjang
-                        </Badge>
+                        <>
+                          <Badge variant="secondary">
+                            {p.quantityTiers.length} jenjang
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={
+                              p.catalogTypeId == null
+                                ? "border-dashed text-muted-foreground"
+                                : ""
+                            }
+                          >
+                            {p.catalogTypeId == null
+                              ? "Jenis: Lainnya"
+                              : catalogName.get(p.catalogTypeId) ?? "Jenis?"}
+                          </Badge>
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -239,13 +260,19 @@ export function ProductManager({
 function ProductForm({
   product,
   categories,
+  catalogTypes,
   onDone,
 }: {
   product: Product | null;
   categories: Category[];
+  catalogTypes: CatalogTypeOption[];
   onDone: () => void;
 }) {
   const [name, setName] = useState(product?.name ?? "");
+  const [description, setDescription] = useState(product?.description ?? "");
+  const [catalogTypeId, setCatalogTypeId] = useState<string>(
+    product?.catalogTypeId != null ? String(product.catalogTypeId) : ""
+  );
   const [hpp, setHpp] = useState(product ? String(product.hpp) : "");
   const [sellPrice, setSellPrice] = useState(
     product ? String(product.sellPrice) : ""
@@ -411,6 +438,9 @@ function ProductForm({
       size: isBundle ? null : size === "" ? null : size,
       type,
       categoryIds: selectedCats,
+      description: isBundle ? description : null,
+      catalogTypeId:
+        isBundle && catalogTypeId !== "" ? Number(catalogTypeId) : null,
       leadTimeTiers: parsedLead,
       quantityTiers: parsedQty,
     };
@@ -466,6 +496,45 @@ function ProductForm({
             : "Komponen dipakai di halaman rakit custom."}
         </p>
       </div>
+
+      {isBundle && (
+        <div className="space-y-3 rounded-lg border p-3">
+          <div className="space-y-2">
+            <Label htmlFor="ctype">Jenis katalog</Label>
+            <select
+              id="ctype"
+              value={catalogTypeId}
+              onChange={(e) => setCatalogTypeId(e.target.value)}
+              className="h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">— Lainnya (tanpa jenis) —</option>
+              {catalogTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">
+              Customer memilih jenis dulu di halaman Katalog. Kelola daftar
+              jenis di menu Jenis Katalog.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="desc">Deskripsi</Label>
+            <textarea
+              id="desc"
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Isi parcel, ukuran, bahan, catatan…"
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <p className="text-xs text-muted-foreground">
+              Tampil di halaman detail produk. Enter untuk baris baru.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">

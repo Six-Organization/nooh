@@ -1,5 +1,6 @@
 import { getProducts } from "@/lib/actions/products";
 import { getCategories } from "@/lib/actions/categories";
+import { getCatalogTypes } from "@/lib/actions/catalog";
 import { ProductManager } from "@/components/admin/product-manager";
 import { Card } from "@/components/ui/card";
 import { rupiah } from "@/lib/format";
@@ -7,9 +8,10 @@ import { rupiah } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function ProductsPage() {
-  const [products, categories] = await Promise.all([
+  const [products, categories, catalogTypes] = await Promise.all([
     getProducts(),
     getCategories(),
+    getCatalogTypes(),
   ]);
 
   const totalProduk = products.length;
@@ -44,6 +46,8 @@ export default async function ProductsPage() {
           size: p.size,
           isBase: p.isBase,
           type: p.type,
+          description: p.description,
+          catalogTypeId: p.catalogTypeId,
           categories: p.categories.map((c) => ({ id: c.id, name: c.name })),
           leadTimeTiers: p.leadTimeTiers.map((t) => ({
             minQty: t.minQty,
@@ -58,6 +62,7 @@ export default async function ProductsPage() {
           })),
         }))}
         categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+        catalogTypes={catalogTypes.map((t) => ({ id: t.id, name: t.name }))}
       />
     </div>
   );

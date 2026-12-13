@@ -33,6 +33,8 @@ export type ProductInput = {
   size: Size | null;
   type: ProductType;
   categoryIds: number[];
+  description: string | null; // khusus BUNDLE (detail katalog)
+  catalogTypeId: number | null; // khusus BUNDLE (jenis katalog)
   leadTimeTiers: LeadTierInput[]; // khusus ALAS
   quantityTiers: QtyTierInput[]; // khusus BUNDLE
 };
@@ -185,6 +187,15 @@ function qtyTierData(input: ProductInput) {
   }));
 }
 
+/** Deskripsi & jenis katalog hanya berlaku untuk bundle. */
+function bundleFields(input: ProductInput) {
+  const isBundle = input.type === "BUNDLE";
+  return {
+    description: isBundle ? input.description?.trim() || null : null,
+    catalogTypeId: isBundle ? input.catalogTypeId : null,
+  };
+}
+
 export async function createProduct(input: ProductInput) {
   await requireAdmin();
   validate(input);
@@ -198,6 +209,7 @@ export async function createProduct(input: ProductInput) {
       size: input.type === "BUNDLE" ? null : input.size,
       isBase: input.type === "ALAS",
       type: input.type,
+      ...bundleFields(input),
       categories: { connect: input.categoryIds.map((id) => ({ id })) },
       leadTimeTiers: { create: leadTierData(input) },
       quantityTiers: { create: qtyTierData(input) },
@@ -205,6 +217,7 @@ export async function createProduct(input: ProductInput) {
   });
   revalidatePath("/admin/products");
   revalidatePath("/");
+  revalidatePath("/katalog", "layout");
 }
 
 export async function updateProduct(id: number, input: ProductInput) {
@@ -221,6 +234,7 @@ export async function updateProduct(id: number, input: ProductInput) {
       size: input.type === "BUNDLE" ? null : input.size,
       isBase: input.type === "ALAS",
       type: input.type,
+      ...bundleFields(input),
       categories: { set: input.categoryIds.map((id) => ({ id })) },
       leadTimeTiers: { deleteMany: {}, create: leadTierData(input) },
       quantityTiers: { deleteMany: {}, create: qtyTierData(input) },
@@ -228,6 +242,7 @@ export async function updateProduct(id: number, input: ProductInput) {
   });
   revalidatePath("/admin/products");
   revalidatePath("/");
+  revalidatePath("/katalog", "layout");
 }
 
 export async function deleteProduct(id: number) {
@@ -235,4 +250,5 @@ export async function deleteProduct(id: number) {
   await prisma.product.delete({ where: { id } });
   revalidatePath("/admin/products");
   revalidatePath("/");
+  revalidatePath("/katalog", "layout");
 }

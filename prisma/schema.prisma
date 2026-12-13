@@ -101,10 +101,25 @@ model Category {
   products  Product[] @relation("ProductCategories")
 }
 
+/// Jenis katalog (mis. Salin Sok, Parcel Dupa) — pengelompokan produk BUNDLE
+/// di /katalog. Customer pilih jenis dulu → daftar produk → detail. Dikelola admin.
+model CatalogType {
+  id          Int       @id @default(autoincrement())
+  name        String
+  slug        String    @unique
+  description String?
+  imageUrl    String? // foto sampul (opsional; fallback = foto produk pertama)
+  active      Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
 /// Produk satuan: HPP (modal), harga jual, stok, foto, ukuran, dan kategori.
 model Product {
   id            Int            @id @default(autoincrement())
   name          String
+  description   String? // deskripsi untuk halaman detail katalog (khusus bundle)
   hpp           Int // harga beli / modal per unit (Rupiah)
   sellPrice     Int // harga jual per unit (Rupiah)
   stock         Int            @default(0)
@@ -118,6 +133,10 @@ model Product {
   rakitTypes    RakitType[]    @relation("ProductRakitTypes") // jenis rakit yang memakai produk ini
   leadTimeTiers LeadTimeTier[] // waktu pengerjaan per jumlah pcs (khusus alas)
   quantityTiers QuantityTier[] // jenjang harga + lead time per pcs (khusus bundle)
+  catalogTypeId Int? // jenis katalog (khusus bundle); null = tampil di "Lainnya"
+  catalogType   CatalogType?   @relation(fields: [catalogTypeId], references: [id], onDelete: SetNull)
+
+  @@index([catalogTypeId])
 }
 
 /// Jenis rakitan custom (parcel, buket, dll) — dikelola admin.

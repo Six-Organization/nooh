@@ -87,10 +87,18 @@ export function TimeStatus({
 }
 
 /** Tombol nego saat tidak ada pilihan yang keburu untuk tanggal itu. */
-export function NegoButton({ eventDate }: { eventDate: string }) {
+export function NegoButton({
+  eventDate,
+  product,
+}: {
+  eventDate: string;
+  product?: string;
+}) {
   const number = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
   if (!number) return null;
-  const message = `Halo, saya mau NEGO pesanan untuk acara ${formatDateID(
+  const message = `Halo, saya mau NEGO pesanan${
+    product ? ` ${product}` : ""
+  } untuk acara ${formatDateID(
     eventDate
   )} (waktunya mepet). Apakah masih bisa dikerjakan?`;
   return (

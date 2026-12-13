@@ -1,41 +1,41 @@
-import { getBundleProducts } from "@/lib/actions/products";
-import { getPickupBufferDays } from "@/lib/actions/settings";
-import { BundleCatalog } from "@/components/customer/bundle-catalog";
+import { getPublicCatalogTypes } from "@/lib/actions/catalog";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
-import { Ornament } from "@/components/brand/ornament";
+import {
+  CatalogHero,
+  CatalogTypeCard,
+} from "@/components/customer/catalog-ui";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Katalog Parcel — NOOH",
+};
+
 export default async function KatalogPage() {
-  const [products, pickupBufferDays] = await Promise.all([
-    getBundleProducts(),
-    getPickupBufferDays(),
-  ]);
+  const types = await getPublicCatalogTypes();
 
   return (
     <>
       <SiteHeader />
 
-      <section className="relative overflow-hidden border-b border-border">
-        <Ornament className="pointer-events-none absolute -right-10 -top-8 w-[min(34vw,300px)] opacity-25" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-          <span className="eyebrow">Produk jadi</span>
-          <h1 className="mt-2 font-serif text-[clamp(2rem,5vw,3.2rem)] font-semibold leading-[1.05]">
-            Katalog Parcel
-          </h1>
-          <p className="mt-3 max-w-[56ch] text-sm font-light text-muted-foreground sm:text-base">
-            Pilih tanggal acara, lalu lihat produk yang masih bisa dikerjakan
-            tepat waktu. Makin banyak pcs, makin hemat per pcs-nya.
-          </p>
-        </div>
-      </section>
+      <CatalogHero eyebrow="Produk jadi" title="Katalog Parcel">
+        Pilih jenis parcel, lihat produknya, lalu pesan lewat WhatsApp. Makin
+        banyak pcs, makin hemat per pcs-nya.
+      </CatalogHero>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <BundleCatalog
-          products={products}
-          pickupBufferDays={pickupBufferDays}
-        />
+        {types.length === 0 ? (
+          <p className="rounded-lg border border-dashed py-12 text-center text-sm text-muted-foreground">
+            Katalog belum tersedia.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+            {types.map((t) => (
+              <CatalogTypeCard key={t.slug} {...t} />
+            ))}
+          </div>
+        )}
       </main>
 
       <SiteFooter />
