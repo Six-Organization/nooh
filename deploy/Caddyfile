@@ -3,7 +3,19 @@
 
 mahalilaculture.com {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:3000
+
+	# Media upload admin (UPLOAD_DIR=/srv/nooh/uploads) — disajikan langsung dari disk.
+	# Nama file unik (timestamp + acak), jadi aman di-cache lama.
+	handle_path /uploads/* {
+		root * /srv/nooh/uploads
+		file_server
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options "nosniff"
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
 }
 
 www.mahalilaculture.com {

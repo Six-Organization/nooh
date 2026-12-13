@@ -46,3 +46,6 @@ next-env.d.ts
 # local tooling & temp
 /.tmp-upload-test/
 /.claude/
+
+# upload media lokal (dev) — produksi pakai UPLOAD_DIR di VPS
+/public/uploads/

@@ -1,4 +1,4 @@
-// Kompresi media sisi-klien (browser) sebelum upload ke Blob.
+// Kompresi media sisi-klien (browser) sebelum upload ke server (/api/upload).
 // - Gambar  -> WebP (canvas), dikecilkan + kualitas dikurangi.
 // - Video   -> WebM/VP8 (ffmpeg.wasm), dikecilkan resolusinya.
 // Tujuan: media ringan supaya cepat & tidak nge-lag di HP lama.

@@ -26,9 +26,7 @@ import {
   transcodeVideoToWebm,
   formatBytes,
 } from "@/lib/media/compress";
-
-// Batas body serverless Vercel ~4.5MB; sisakan margin.
-const UPLOAD_LIMIT = 4.3 * 1024 * 1024;
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits";
 
 type MediaKind = "PHOTO" | "VIDEO";
 type Testimonial = {
@@ -224,11 +222,11 @@ function TestimonialForm({
         const r = await transcodeVideoToWebm(file, {}, (ratio) =>
           setProgress(`Mengonversi video ke WebM… ${Math.round(ratio * 100)}%`)
         );
-        if (r.afterBytes > UPLOAD_LIMIT) {
+        if (r.afterBytes > MAX_UPLOAD_BYTES) {
           toast.error(
             `Hasil video ${formatBytes(
               r.afterBytes
-            )} masih di atas 4,5MB. Pakai klip lebih pendek/kecil.`
+            )} masih di atas ${MAX_UPLOAD_LABEL}. Pakai klip lebih pendek/kecil.`
           );
           return;
         }
