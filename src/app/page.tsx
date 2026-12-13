@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { getBundleProducts } from "@/lib/actions/products";
 import { getActiveTestimonials } from "@/lib/actions/testimonials";
 import { TestimonialsSection } from "@/components/customer/testimonials-section";
+import { HeroCarousel } from "@/components/customer/hero-carousel";
 
 export const metadata = {
   title: "NOOH — Souvenir & Hampers Bali",
@@ -38,8 +39,10 @@ export default async function LandingPage() {
   const bundleTiles = bundles
     .filter((b) => b.imageUrl)
     .map((b) => ({ src: b.imageUrl as string, title: b.name }));
-  const heroTiles = [...bundleTiles, ...GALLERY]
-    .slice(0, 4)
+  // Hero: foto produk bundle dulu, lalu foto galeri (maks 8, tanpa duplikat).
+  const heroSlides = [...bundleTiles, ...GALLERY]
+    .filter((t, i, arr) => arr.findIndex((x) => x.src === t.src) === i)
+    .slice(0, 8)
     .map((t) => ({ src: t.src, title: t.title }));
 
   return (
@@ -90,25 +93,8 @@ export default async function LandingPage() {
             </div>
           </div>
 
-          {/* Hero: etalase produk bundle → katalog */}
-          <Link href="/katalog" className="group relative block">
-            <div className="absolute -inset-3 -z-10 rounded-[26px] bg-[color:var(--gold)] opacity-10 blur-2xl" />
-            <div className="grid grid-cols-2 gap-2 overflow-hidden rounded-[22px] border border-[color:var(--line-strong)] p-2 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.6)]">
-              {heroTiles.map((t, i) => (
-                <div key={i} className="overflow-hidden rounded-[14px]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={t.src}
-                    alt={t.title}
-                    className="aspect-square w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                </div>
-              ))}
-            </div>
-            <span className="btn-gold-grad absolute bottom-5 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold shadow-lg">
-              Lihat Katalog <ArrowRight className="h-4 w-4" />
-            </span>
-          </Link>
+          {/* Hero: etalase produk (geser otomatis) → katalog */}
+          <HeroCarousel slides={heroSlides} />
         </div>
       </section>
 
