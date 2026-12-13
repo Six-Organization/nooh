@@ -1,0 +1,112 @@
+# Auto-deploy ke VPS (DomaiNesia Lite 1GB).
+# Build di GitHub (RAM server kecil) → kirim .next/standalone via rsync →
+# `prisma migrate deploy` ke Postgres lokal VPS → ganti symlink `current` →
+# restart PM2 → health check (rollback kalau gagal).
+#
+# Secrets repo: VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS, NEXT_PUBLIC_WHATSAPP_NUMBER
+name: Deploy VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_WHATSAPP_NUMBER: ${{ secrets.NEXT_PUBLIC_WHATSAPP_NUMBER }}
+
+      - name: Rakit paket rilis
+        run: |
+          cp -r public .next/standalone/
+          cp -r .next/static .next/standalone/.next/
+          cp deploy/ecosystem.config.cjs .next/standalone/
+          # Untuk `prisma migrate deploy` di server (DB Postgres lokal VPS).
+          cp -r prisma prisma7.config.ts .next/standalone/
+          node -p "require('./package-lock.json').packages['node_modules/prisma'].version" > .next/standalone/.prisma-version
+          node -p "require('./package-lock.json').packages['node_modules/dotenv'].version" > .next/standalone/.dotenv-version
+
+      - name: Siapkan SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Kirim & aktifkan rilis
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          REL="/home/deploy/app/releases/${GITHUB_SHA}"
+          rsync -az --delete .next/standalone/ "deploy@${HOST}:${REL}/"
+          ssh "deploy@${HOST}" REL="$REL" bash -s <<'EOF'
+          set -euo pipefail
+          APP=/home/deploy/app
+          PREV="$(readlink -f "$APP/current" 2>/dev/null || true)"
+
+          activate() {
+            ln -sfn "$1" "$APP/current"
+            pm2 delete nooh >/dev/null 2>&1 || true
+            pm2 start "$APP/current/ecosystem.config.cjs" >/dev/null
+          }
+
+          healthy() {
+            for i in $(seq 1 20); do
+              code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)"
+              [ "$code" = "200" ] && return 0
+              sleep 2
+            done
+            return 1
+          }
+
+          # Prisma CLI (alat migrasi) di ~/app/node_modules — samakan versinya dengan repo.
+          PV="$(cat "$REL/.prisma-version")"; DV="$(cat "$REL/.dotenv-version")"
+          CUR="$(node -p "require('$APP/node_modules/prisma/package.json').version" 2>/dev/null || true)"
+          if [ "$CUR" != "$PV" ]; then
+            [ -f "$APP/package.json" ] || echo '{"name":"nooh-tools","private":true}' > "$APP/package.json"
+            (cd "$APP" && npm install --no-audit --no-fund --silent "prisma@$PV" "dotenv@$DV")
+          fi
+
+          # Migrasi DB dulu (sebelum rilis baru aktif). Gagal → stop, rilis lama tetap jalan.
+          (cd "$REL" && set -a && . "$APP/shared/.env" && set +a && \
+            "$APP/node_modules/.bin/prisma" migrate deploy --config prisma7.config.ts)
+
+          activate "$REL"
+          if healthy; then
+            pm2 save >/dev/null
+            echo "✅ Rilis aktif: $REL"
+          else
+            echo "❌ Health check gagal" >&2
+            pm2 logs nooh --lines 40 --nostream >&2 || true
+            if [ -n "$PREV" ] && [ "$PREV" != "$REL" ] && [ -d "$PREV" ]; then
+              echo "↩️  Rollback ke $PREV" >&2
+              activate "$PREV" && pm2 save >/dev/null
+            fi
+            exit 1
+          fi
+
+          # Simpan 3 rilis terakhir saja.
+          ls -1dt "$APP"/releases/* | tail -n +4 | xargs -r rm -rf
+          EOF

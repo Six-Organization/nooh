@@ -5,7 +5,7 @@
 Website rakit **custom parcel**: customer memilih & mencampur produk satuan, melihat estimasi harga (Σ harga jual × qty), lalu checkout via **WhatsApp**. Admin (login) mengelola produk & kategori.
 
 ## Stack
-Next.js 16 (App Router, TS, `src/`, alias `@/*`) · Tailwind v4 · shadcn/ui (pakai `@base-ui`, jadi gunakan prop `render`, BUKAN `asChild`) · Zustand · Prisma 7 → Neon Postgres · Vercel Blob (foto).
+Next.js 16 (App Router, TS, `src/`, alias `@/*`) · Tailwind v4 · shadcn/ui (pakai `@base-ui`, jadi gunakan prop `render`, BUKAN `asChild`) · Zustand · Prisma 7 → Postgres (produksi: Postgres di VPS; dulu Neon) · Vercel Blob (foto).
 
 ## Tema brand (NOOH × Lavanya) — light + dark
 Maroon + emas, dua mode. `src/app/globals.css`: `:root` = LIGHT (parchment/cream, emas dalam), `.dark` = NIGHT (maroon) → semua komponen shadcn ikut otomatis. Toggle: `next-themes` via `src/components/theme-provider.tsx` (di `layout.tsx`, `attribute="class"`, `defaultTheme="dark"`, `enableSystem=false`, `html suppressHydrationWarning`) + `src/components/theme-toggle.tsx` (pakai guard `mounted` + aria-label stabil agar tak mismatch hidrasi) di topbar customer, admin dash, & login.
@@ -34,6 +34,12 @@ Model `Product` (name, hpp, sellPrice, stock, imageUrl?, `size` enum `Size?`, `i
 
 ## Env (`.env`, contoh di `.env.example`)
 `DATABASE_URL`, `DIRECT_URL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `BLOB_READ_WRITE_TOKEN`, `FONNTE_TOKEN` (opsional, broadcast WA via Fonnte).
+
+## Deploy
+- **VPS** (DomaiNesia Lite 1GB, Ubuntu 24.04, `103.169.206.192`, domain `mahalilaculture.com`): push ke `main` → `.github/workflows/deploy-vps.yml` build di GitHub (`output: "standalone"`) → rsync ke `/home/deploy/app/releases/<sha>` → symlink `current` → PM2 (`deploy/ecosystem.config.cjs`, app `nooh`, port 3000) → health check + rollback otomatis. Caddy (`deploy/Caddyfile` → `/etc/caddy/Caddyfile`) = reverse proxy + HTTPS. Env runtime di server: `/home/deploy/app/shared/.env` (bukan dari repo). Secrets GitHub: `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`, `NEXT_PUBLIC_WHATSAPP_NUMBER`. SSH: user `deploy` (app) / `root` (admin), password login dimatikan.
+- **DB produksi = PostgreSQL 18 di VPS** (`127.0.0.1:5432`, db/role `nooh`, tuning 1GB di `/etc/postgresql/18/main/conf.d/10-nooh-1gb.conf`), dimigrasi dari Neon 2026-12-14. Migrasi skema jalan otomatis saat deploy (`prisma migrate deploy`, CLI di `/home/deploy/app/node_modules`). Backup harian 03:00 WITA → `/var/backups/nooh` (14 hari, cron `/etc/cron.d/nooh-db-backup`). Env Neon lama: `shared/.env.neon.bak`.
+- **Vercel** (project `nooh`) masih auto-deploy dari `main` juga, tapi masih memakai Neon (data terpisah dari VPS).
+- Jangan build di server (RAM 1GB); ubah env → edit `shared/.env` lalu `pm2 restart nooh` (env `NEXT_PUBLIC_*` butuh build ulang).
 
 ## Broadcast WA
 `/admin/broadcast` (`src/lib/actions/broadcast.ts`): kirim pesan ke nomor ber-consent dari `Booking` lewat gateway **Fonnte** (`FONNTE_TOKEN`). Hanya jalan saat admin menekan tombol (tidak otomatis). Tanpa token → UI tampil tapi kirim dinonaktifkan (bisa salin nomor untuk manual).

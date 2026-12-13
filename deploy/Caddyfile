@@ -1,0 +1,11 @@
+# Caddy — reverse proxy + HTTPS otomatis (Let's Encrypt).
+# Lokasi di server: /etc/caddy/Caddyfile  →  `sudo systemctl reload caddy`
+
+mahalilaculture.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
+
+www.mahalilaculture.com {
+	redir https://mahalilaculture.com{uri} permanent
+}
