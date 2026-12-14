@@ -192,7 +192,7 @@ export async function buildTemplate(mode: "kosong" | "data"): Promise<Buffer> {
     ["• Baris kosong & sheet yang tidak diisi dilewati. Sheet 'Petunjuk' dan 'Contoh' tidak ikut diimpor.", false],
     ["• Angka tulis polos (150000). Penulisan 150.000 atau Rp 150.000 juga dimengerti.", false],
     ["• Daftar dalam satu sel (kategori, opsi, produk) dipisah titik koma ( ; ).", false],
-    ["• Foto: kolom urlFoto diisi alamat gambar (diawali / atau https://). Foto produk juga bisa diunggah belakangan lewat Admin → Produk.", false],
+    ["• Foto: biarkan kolom urlFoto kosong. Setelah impor, pasang foto sekaligus lewat Admin → Foto Massal (nama file foto = nama produk, mis. Dupa Cendana.jpg).", false],
     ["", false],
     ["URUTAN PENGISIAN YANG DISARANKAN", true],
     ["Kategori → JenisKatalog → Produk → WaktuAlas / JenjangBundle → Personalisasi → JenisRakit → Kapasitas → Pengaturan", false],

@@ -10,7 +10,8 @@ export default function ImportPage() {
         Isi semua data di Excel dulu (boleh dicicil), lalu impor sekaligus:
         produk, kategori, jenis katalog, jenjang harga, jenis rakit,
         personalisasi, kapasitas, dan pengaturan. Impor hanya menambah &amp;
-        memperbarui, tidak pernah menghapus.
+        memperbarui, tidak pernah menghapus. Foto produk dipasang setelahnya
+        lewat menu Foto Massal.
       </p>
       <ImportPanel />
     </div>
