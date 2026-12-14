@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const items = [
   { href: "/admin/products", label: "Produk" },
+  { href: "/admin/import", label: "Impor Excel" },
   { href: "/admin/katalog", label: "Jenis Katalog" },
   { href: "/admin/categories", label: "Kategori" },
   { href: "/admin/rakit", label: "Jenis Rakit" },

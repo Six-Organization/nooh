@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/auth";
+import { bundleTierError } from "@/lib/pricing";
 import type { Size, ProductType } from "@/generated/prisma/enums";
 
 async function requireAdmin() {
@@ -125,47 +126,10 @@ function validate(input: ProductInput) {
   if (input.type === "BUNDLE") validateBundleTiers(input.quantityTiers);
 }
 
-/**
- * Jenjang bundle wajib: minimal 1 baris, mulai dari pcs 1, nyambung tanpa
- * celah/tumpang-tindih, dan tepat satu bracket tanpa batas atas (paling akhir).
- */
+/** Jenjang bundle wajib valid (aturan di `bundleTierError`). */
 function validateBundleTiers(tiers: QtyTierInput[]) {
-  if (tiers.length === 0)
-    throw new Error("Produk bundle wajib punya minimal 1 jenjang harga.");
-
-  for (const t of tiers) {
-    if (!Number.isInteger(t.minQty) || t.minQty < 1)
-      throw new Error("Jenjang: minimal pcs harus >= 1.");
-    if (t.maxQty != null && (!Number.isInteger(t.maxQty) || t.maxQty < t.minQty))
-      throw new Error("Jenjang: maks pcs harus >= min pcs.");
-    if (!Number.isFinite(t.unitPrice) || t.unitPrice <= 0)
-      throw new Error("Jenjang: harga/pcs harus lebih dari 0.");
-    if (!Number.isInteger(t.leadDays) || t.leadDays < 0)
-      throw new Error("Jenjang: hari tidak valid.");
-  }
-
-  const sorted = [...tiers].sort((a, b) => a.minQty - b.minQty);
-  if (sorted[0].minQty !== 1)
-    throw new Error("Jenjang pertama harus mulai dari 1 pcs.");
-
-  const openEnded = sorted.filter((t) => t.maxQty == null);
-  if (openEnded.length !== 1)
-    throw new Error(
-      "Harus ada tepat satu jenjang tanpa batas atas (mis. 100+)."
-    );
-  if (sorted[sorted.length - 1].maxQty != null)
-    throw new Error("Jenjang tanpa batas atas harus berada di urutan terakhir.");
-
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const cur = sorted[i];
-    const next = sorted[i + 1];
-    if (cur.maxQty == null)
-      throw new Error("Hanya jenjang terakhir yang boleh tanpa batas atas.");
-    if (next.minQty !== cur.maxQty + 1)
-      throw new Error(
-        `Jenjang harus nyambung tanpa celah: setelah ${cur.maxQty} pcs harus mulai ${cur.maxQty + 1}.`
-      );
-  }
+  const err = bundleTierError(tiers);
+  if (err) throw new Error(err);
 }
 
 function leadTierData(input: ProductInput) {
